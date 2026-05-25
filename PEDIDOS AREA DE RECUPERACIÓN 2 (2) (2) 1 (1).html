@@ -1,0 +1,3108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Trazabilidad - Tetra Pak</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.0.0/firebase-app.js';
+        import { getDatabase, ref, set, push, get, onValue, off, remove, update } from 'https://www.gstatic.com/firebasejs/10.0.0/firebase-database.js';
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyDea1q9L9Jm5stpHOKKDbyAKcxsG73sppc",
+            authDomain: "control-iot-ec-3256d.firebaseapp.com",
+            databaseURL: "https://control-iot-ec-3256d-default-rtdb.firebaseio.com",
+            projectId: "control-iot-ec-3256d",
+            storageBucket: "control-iot-ec-3256d.firebasestorage.app",
+            messagingSenderId: "375003929043",
+            appId: "1:375003929043:web:b3b7c56a4bfea6af69f726",
+            measurementId: "G-P8N3SZCHNY"
+        };
+        
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        
+        // Make Firebase functions available globally
+        window.firebase = {
+            database,
+            ref,
+            set,
+            push,
+            get,
+            onValue,
+            off,
+            remove,
+            update
+        };
+        
+        // Initialize the app after Firebase is loaded
+        window.dispatchEvent(new Event('firebaseLoaded'));
+    </script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .nav-tab {
+            background: rgba(255,255,255,0.15);
+            border: none;
+            padding: 12px 24px;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            font-weight: 500;
+        }
+        
+        .nav-tab:hover, .nav-tab.active {
+            background: #2c5aa0;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(44, 90, 160, 0.3);
+            border-color: #2c5aa0;
+        }
+        
+        .tab-content {
+            display: none;
+            background: rgba(255,255,255,0.98);
+            border-radius: 12px;
+            padding: 30px;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .machine-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .machine-card {
+            background: linear-gradient(135deg, #34495e, #2c3e50);
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            color: white;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            cursor: pointer;
+        }
+        
+        .machine-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            background: linear-gradient(135deg, #3c5a78, #34495e);
+        }
+        
+        .machine-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+        
+        .machine-name {
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .machine-status {
+            background: #27ae60;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+        
+        .machine-status.limited {
+            background: #e74c3c;
+        }
+        
+        .meters-info {
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 0.9em;
+        }
+        
+        .btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            margin: 5px;
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.3);
+        }
+        
+        .btn:hover {
+            background: #219a52;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(39, 174, 96, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .btn-danger {
+            background: #e74c3c;
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.3);
+        }
+        
+        .btn-danger:hover {
+            background: #c0392b;
+            box-shadow: 0 8px 25px rgba(231, 76, 60, 0.4);
+        }
+        
+        .btn-warning {
+            background: #f39c12;
+            box-shadow: 0 4px 15px rgba(243, 156, 18, 0.3);
+        }
+        
+        .btn-warning:hover {
+            background: #d68910;
+            box-shadow: 0 8px 25px rgba(243, 156, 18, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #95a5a6;
+            box-shadow: 0 4px 15px rgba(149, 165, 166, 0.3);
+        }
+        
+        .btn-secondary:hover {
+            background: #7f8c8d;
+            box-shadow: 0 8px 25px rgba(149, 165, 166, 0.4);
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-content {
+            background: white;
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .close:hover {
+            color: black;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+            font-size: 1.1em;
+        }
+        
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1.1em;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #74b9ff;
+        }
+        
+        .orders-list {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .order-item {
+            background: #f8f9fa;
+            border-left: 4px solid #2c5aa0;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .order-item:hover {
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            transform: translateY(-3px);
+        }
+        
+        .order-item.preparing {
+            border-left-color: #f39c12;
+            background: #fef9e7;
+        }
+        
+        .order-item.sent {
+            border-left-color: #27ae60;
+            background: #eafaf1;
+        }
+        
+        .order-item.no-material {
+            border-left-color: #e74c3c;
+            background: #fbeaea;
+        }
+        
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .order-number {
+            font-weight: bold;
+            color: #2c5aa0;
+            font-size: 1.2em;
+        }
+        
+        .order-status {
+            padding: 5px 15px;
+            border-radius: 15px;
+            color: white;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        
+        .status-pending {
+            background: #2c5aa0;
+        }
+        
+        .status-preparing {
+            background: #f39c12;
+        }
+        
+        .status-sent {
+            background: #27ae60;
+        }
+        
+        .status-no-material {
+            background: #e74c3c;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #e74c3c;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            z-index: 1001;
+            animation: slideIn 0.5s ease;
+            border-left: 4px solid #c0392b;
+        }
+        
+        .new-order-alarm {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            padding: 30px 40px;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(231, 76, 60, 0.4);
+            z-index: 2000;
+            text-align: center;
+            border: 3px solid #fff;
+            animation: alarmPulse 1s infinite;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+            }
+            to {
+                transform: translateX(0);
+            }
+        }
+        
+        @keyframes alarmPulse {
+            0%, 100% { 
+                transform: translate(-50%, -50%) scale(1);
+                box-shadow: 0 20px 40px rgba(231, 76, 60, 0.4);
+            }
+            50% { 
+                transform: translate(-50%, -50%) scale(1.05);
+                box-shadow: 0 25px 50px rgba(231, 76, 60, 0.6);
+            }
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .chart-container h3 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .chart-controls {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #34495e, #2c3e50);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .item-list {
+            margin-top: 15px;
+        }
+        
+        .item-row {
+            display: grid;
+            grid-template-columns: 1.2fr 1.2fr 100px 100px 50px;
+            gap: 12px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        
+        .item-row input, .item-row select {
+            width: 100%;
+            padding: 12px;
+            font-size: 1em;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+        }
+        
+        .item-row select {
+            font-size: 0.95em;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .remove-item {
+            background: #e17055;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+        }
+        
+        .add-item {
+            background: #00b894;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        .operators-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .operators-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .operator-tag {
+            background: #2c5aa0;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+        }
+        
+        .operator-remove {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .recovery-area {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            text-align: center;
+            padding: 40px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .recovery-area h2 {
+            font-size: 2em;
+            margin-bottom: 15px;
+        }
+        
+        .password-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .config-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .limit-warning {
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        
+        .response-section {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid #bdc3c7;
+        }
+        
+        .response-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .machine-response {
+            background: #3498db;
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        
+        .machine-response.no-material {
+            background: #e74c3c;
+        }
+        
+        .machine-response.preparing {
+            background: #f39c12;
+        }
+        
+        .machine-response.sent {
+            background: #27ae60;
+        }
+        
+        .loading-indicator {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(44, 90, 160, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            z-index: 1002;
+            display: none;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .machine-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .nav-tabs {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingIndicator" class="loading-indicator">Conectando con Firebase...</div>
+    
+    <div class="container">
+        <div class="header">
+            <h1>Sistema de Trazabilidad de Pedidos</h1>
+            <p>Control y seguimiento de bobinas y papel de ajuste</p>
+        </div>
+        
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showTab('machines')">Máquinas</button>
+            <button class="nav-tab" onclick="showTab('recovery')">Área de Recuperación</button>
+            <button class="nav-tab" onclick="showTab('operators')">Operadores</button>
+            <button class="nav-tab" onclick="showTab('analytics')">Gráficas</button>
+            <button class="nav-tab" onclick="showTab('config')">Configuración</button>
+        </div>
+        
+        <div id="machines" class="tab-content active">
+            <div class="machine-grid">
+                <div class="machine-card" onclick="toggleFullScreenAndShowOrders('Impresora 15')">
+                    <div class="machine-icon">⚙️</div>
+                    <div class="machine-name">Impresora 15</div>
+                    <div class="machine-status">Activa</div>
+                    <button class="btn" onclick="event.stopPropagation(); openOrderModal('Impresora 15')">Solicitar Pedido</button>
+                </div>
+                <div class="machine-card" onclick="toggleFullScreenAndShowOrders('Impresora 16')">
+                    <div class="machine-icon">⚙️</div>
+                    <div class="machine-name">Impresora 16</div>
+                    <div class="machine-status">Activa</div>
+                    <button class="btn" onclick="event.stopPropagation(); openOrderModal('Impresora 16')">Solicitar Pedido</button>
+                </div>
+                <div class="machine-card" onclick="toggleFullScreenAndShowOrders('Impresora 17')">
+                    <div class="machine-icon">⚙️</div>
+                    <div class="machine-name">Impresora 17</div>
+                    <div class="machine-status">Activa</div>
+                    <button class="btn" onclick="event.stopPropagation(); openOrderModal('Impresora 17')">Solicitar Pedido</button>
+                </div>
+                <div class="machine-card" onclick="toggleFullScreenAndShowOrders('Laminadora 24')" id="laminadora24Card">
+                    <div class="machine-icon">🏭</div>
+                    <div class="machine-name">Laminadora 24</div>
+                    <div class="machine-status" id="status24">Activa</div>
+                    <div class="meters-info" id="metersInfo24"></div>
+                    <button class="btn" id="btn24" onclick="event.stopPropagation(); openOrderModal('Laminadora 24')">Solicitar Pedido</button>
+                </div>
+                <div class="machine-card" onclick="toggleFullScreenAndShowOrders('Laminadora 25')" id="laminadora25Card">
+                    <div class="machine-icon">🏭</div>
+                    <div class="machine-name">Laminadora 25</div>
+                    <div class="machine-status" id="status25">Activa</div>
+                    <div class="meters-info" id="metersInfo25"></div>
+                    <button class="btn" id="btn25" onclick="event.stopPropagation(); openOrderModal('Laminadora 25')">Solicitar Pedido</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="recovery" class="tab-content">
+            <div class="recovery-area">
+                <h2>🔄 Área de Recuperación</h2>
+                <p>Centro de control de pedidos</p>
+                <div id="newOrdersCount" style="font-size: 1.5em; margin-top: 15px;">
+                    Pedidos pendientes: <span id="pendingCount">0</span>
+                </div>
+            </div>
+            
+            <div class="orders-list">
+                <h3>Lista de Pedidos</h3>
+                <div id="ordersList"></div>
+            </div>
+        </div>
+
+        <div id="operators" class="tab-content">
+            <div class="operators-section">
+                <h3>👥 Gestión de Operadores por Máquina</h3>
+                <div class="form-group">
+                    <label>Seleccione la máquina:</label>
+                    <select id="machineSelectOperators" onchange="updateOperatorListByMachine()">
+                        <option value="Impresora 15">Impresora 15</option>
+                        <option value="Impresora 16">Impresora 16</option>
+                        <option value="Impresora 17">Impresora 17</option>
+                        <option value="Laminadora 24">Laminadora 24</option>
+                        <option value="Laminadora 25">Laminadora 25</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Agregar nuevo operador a la máquina:</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="newOperator" placeholder="Nombre del operador">
+                        <button class="btn" onclick="addOperatorToMachine()">Agregar</button>
+                    </div>
+                </div>
+                <div class="operators-list" id="operatorsListByMachine"></div>
+            </div>
+
+            <div class="operators-section" style="margin-top: 20px;">
+                <h3>🏭 Gestión de Operadores del Área de Recuperación</h3>
+                <div class="form-group">
+                    <label>Agregar operador del área de recuperación:</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="newRecoveryOperator" placeholder="Nombre del operador">
+                        <button class="btn" onclick="addRecoveryOperator()">Agregar</button>
+                    </div>
+                </div>
+                <div class="operators-list" id="recoveryOperatorsList"></div>
+            </div>
+        </div>
+        
+        <div id="analytics" class="tab-content">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalOrders">0</div>
+                    <div>Total Pedidos</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="completedOrders">0</div>
+                    <div>Completados</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="pendingOrdersCount">0</div>
+                    <div>Pendientes</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="completionRate">0%</div>
+                    <div>Tasa Cumplimiento</div>
+                </div>
+            </div>
+            
+            <div class="chart-controls">
+                <button class="btn" onclick="exportToExcel()">📊 Exportar a Excel</button>
+                <button class="btn" onclick="updateCharts()">🔄 Actualizar Gráficas</button>
+            </div>
+            
+            <div class="chart-container">
+                <h3>Pedidos Solicitados vs Cumplidos por Día</h3>
+                <canvas id="ordersChart" width="400" height="200"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <h3>Total de Pedidos por Máquina</h3>
+                <canvas id="machinesChart" width="400" height="200"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <h3>Medidas de Material Más Utilizadas</h3>
+                <canvas id="statusChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+        
+        <div id="config" class="tab-content">
+            <div class="password-section">
+                <h3>🔐 Acceso a Configuración</h3>
+                <div class="form-group">
+                    <label>Contraseña:</label>
+                    <input type="password" id="configPassword" placeholder="Ingrese la contraseña">
+                    <button class="btn" onclick="checkPassword()">Acceder</button>
+                </div>
+            </div>
+            
+            <div id="configPanel" class="config-section" style="display: none;">
+              <h3>⚙️ Configuración de Límites</h3>
+<div class="form-group">
+    <label>Límite mensual de metros para Laminadora 24:</label>
+    <input type="number" id="monthlyLimit24" min="0" value="10000">
+</div>
+
+<div class="form-group">
+    <label>Límite mensual de metros para Laminadora 25:</label>
+    <input type="number" id="monthlyLimit25" min="0" value="10000">
+</div>
+
+<button class="btn" onclick="saveConfig()">Guardar Configuración</button>
+                
+                <div class="form-group">
+                    <label>Metros usados Laminadora 24:</label>
+                    <input type="number" id="usedMeters24" min="0" value="0" readonly>
+                </div>
+                
+                <div class="form-group">
+                    <label>Metros usados Laminadora 25:</label>
+                    <input type="number" id="usedMeters25" min="0" value="0" readonly>
+                </div>
+                
+                <div id="limitStatus"></div>
+                
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-warning" onclick="resetMonthlyUsage()">🔄 Reiniciar Uso Mensual</button>
+                    <small style="display: block; margin-top: 5px; color: #666;">
+                        Usar al inicio de cada mes para reiniciar el conteo de metros.
+                    </small>
+                </div>
+
+                <hr style="margin: 20px 0;">
+                <h3>📏 Gestión de Medidas de Material</h3>
+                <div class="form-group">
+                    <label>Seleccione Material:</label>
+                    <select id="materialTypeManager">
+                        <option value="Bobina">Bobina</option>
+                        <option value="Papel de ajuste">Papel de ajuste</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Agregar nueva medida:</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="newMeasure" placeholder="Ej. 2200 x 2500 o 1500">
+                        <button class="btn" onclick="addMeasure()">Agregar</button>
+                    </div>
+                </div>
+                <div id="measuresList" class="operators-list"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="orderModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle">Solicitar Pedido</h2>
+            
+            <div class="form-group">
+                <label>Operador:</label>
+                <select id="operatorSelect">
+                    <option value="">Seleccione un operador</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label>Tipo de Material:</label>
+                <div id="materialItems">
+                    <div class="item-row">
+                        <select class="material-type" onchange="updateMeasuresDropdown(this); updateMaterialLabels(this)">
+                            <option value="">Seleccione material</option>
+                            <option value="Bobina">Bobina</option>
+                            <option value="Papel de ajuste">Papel de ajuste</option>
+                        </select>
+                        <select class="material-measure-select">
+                            <option value="">Seleccione medida</option>
+                        </select>
+                        <input type="number" class="material-rolls" placeholder="Cantidad" min="1" value="1" title="Unidades para bobinas, Rollos para papel de ajuste">
+                        <input type="number" class="material-meters" placeholder="Metros (solo papel)" min="1" title="Solo para papel de ajuste" style="display: none;">
+                        <button type="button" class="remove-item" onclick="removeItem(this)">×</button>
+                    </div>
+                </div>
+                <button type="button" class="add-item" onclick="addItem()">+ Agregar Material</button>
+            </div>
+<div class="form-group">
+    <label>
+        <input type="checkbox" id="differentDateCheck" onchange="toggleDateField()" style="width: auto; margin-right: 10px;">
+        Entrega para otro día (diferente a hoy)
+    </label>
+</div>
+
+<div class="form-group" id="dateFieldContainer" style="display: none;">
+    <label>Fecha de entrega:</label>
+    <input type="date" id="deliveryDate" style="width: 100%; padding: 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 1.1em;">
+</div>
+
+<div class="form-group">
+    <label>Hora de entrega deseada:</label>
+    <input type="time" id="deliveryTime" style="width: 100%; padding: 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 1.1em;">
+    <small style="color: #666; display: block; margin-top: 5px;">Opcional: Indique la hora aproximada en que necesita el material</small>
+</div>          
+            <div class="form-group">
+                <label>Observaciones:</label>
+                <textarea id="observations" placeholder="Observaciones adicionales..."></textarea>
+            </div>
+            
+            <div id="limitWarning" class="limit-warning" style="display: none;"></div>
+            
+            <button class="btn" onclick="submitOrder()" id="submitBtn">Enviar Pedido</button>
+        </div>
+    </div>
+
+    <!-- Audio element for alarm sound -->
+    <audio id="alarmSound" preload="auto">
+        <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp3JVVEw1Mp+DyvmMbBjeT2fPQfC4DIn7J8N2QQwoSYrfr2pFABg1PpOLxtWQeEBGv2fhKR4lWyBNRAA==" type="audio/wav">
+        <source src="data:audio/mpeg;base64,//tQxAAACwOSANhAAAABAAPANhAHAAA8AAAABAAAAAEAAABAAAAAEAAAAtgAIAADEAhGAQyADtUAhABCtAJAAAACqABSAAAAgADBQAhAICwOSANhAAAABAAPANhAA..." type="audio/mpeg">
+    </audio>
+    
+    <script>
+        // Variables globales
+        let orders = [];
+        let operatorsByMachine = {};
+        let recoveryOperators = [];
+        let measures = { "Bobina": [], "Papel de ajuste": [] };
+        let currentMachine = '';
+        let orderCounter = 1000;
+        let monthlyLimit24 = 10000;
+        let monthlyLimit25 = 10000;
+        let usedMeters24 = 0;
+        let usedMeters25 = 0;
+        let charts = {};
+        let currentFilteredMachine = null;
+        let alarmSoundPlaying = false;
+        
+        // Firebase variables
+        let firebaseInitialized = false;
+        let ordersListener = null;
+        let configListener = null;
+        let operatorsListener = null;
+        let measuresListener = null;
+        
+        // Mostrar indicador de carga
+        function showLoading(message = 'Cargando...') {
+            const indicator = document.getElementById('loadingIndicator');
+            indicator.textContent = message;
+            indicator.style.display = 'block';
+        }
+        
+        function hideLoading() {
+            document.getElementById('loadingIndicator').style.display = 'none';
+        }
+        
+        // Inicialización con Firebase
+        window.addEventListener('firebaseLoaded', function() {
+            firebaseInitialized = true;
+            initializeApp();
+        });
+        
+        async function initializeApp() {
+            try {
+                showLoading('Conectando con Firebase...');
+                
+                // Primero intentar una operación de lectura simple para verificar conexión
+                const testRef = firebase.ref(firebase.database, '.info/connected');
+                
+                showLoading('Inicializando datos...');
+                
+                // Configurar listeners de Firebase primero
+                setupFirebaseListeners();
+                
+                // Intentar inicializar datos por defecto (esto puede fallar por permisos)
+                try {
+                    await initializeDefaultData();
+                } catch (error) {
+                    console.warn('No se pudieron inicializar datos por defecto - posible problema de permisos:', error);
+                    showNotification('⚠️ Advertencia: Problemas de permisos en Firebase. Configuración local activa.', 'warning');
+                    
+                    // Usar datos por defecto locales si Firebase falla
+                    if (Object.keys(operatorsByMachine).length === 0) {
+                        operatorsByMachine = {
+                            'Impresora 15': ["Operador 1"],
+                            'Impresora 16': ["Operador 2"],
+                            'Impresora 17': ["Operador 3"],
+                            'Laminadora 24': ["Operador 4"],
+                            'Laminadora 25': ["Operador 5"]
+                        };
+                    }
+                    
+                    if (recoveryOperators.length === 0) {
+                        recoveryOperators = ["Operador Recuperación 1", "Operador Recuperación 2"];
+                    }
+                    
+                    if (Object.keys(measures).length === 0 || !measures.Bobina) {
+                        measures = {
+                            "Bobina": ["2200 x 2500", "1800 x 2000", "1500 x 1800"],
+                            "Papel de ajuste": ["1000", "1500", "2000"]
+                        };
+                    }
+                }
+                
+                // Cargar datos iniciales
+                await loadInitialData();
+                
+                hideLoading();
+                showNotification('✅ Sistema inicializado correctamente', 'success');
+                
+            } catch (error) {
+                console.error('Error inicializando aplicación:', error);
+                hideLoading();
+                
+                if (error.code === 'PERMISSION_DENIED') {
+                    showNotification('❌ Error de permisos en Firebase. Revise las reglas de seguridad de Firebase Database.', 'error');
+                } else {
+                    showNotification('❌ Error de conexión: ' + error.message, 'error');
+                }
+                
+                // Usar modo offline con datos por defecto
+                initializeOfflineMode();
+            }
+        }
+        
+        function initializeOfflineMode() {
+            console.log('Iniciando modo offline...');
+            
+            // Datos por defecto para modo offline
+            operatorsByMachine = {
+                'Impresora 15': ["Operador 1"],
+                'Impresora 16': ["Operador 2"],
+                'Impresora 17': ["Operador 3"],
+                'Laminadora 24': ["Operador 4"],
+                'Laminadora 25': ["Operador 5"]
+            };
+            
+            recoveryOperators = ["Operador Recuperación 1", "Operador Recuperación 2"];
+            
+            measures = {
+                "Bobina": ["2200 x 2500", "1800 x 2000", "1500 x 1800"],
+                "Papel de ajuste": ["1000", "1500", "2000"]
+            };
+            
+monthlyLimit24 = 10000;
+monthlyLimit25 = 10000;
+usedMeters24 = 0;
+usedMeters25 = 0;
+            orderCounter = 1000;
+            orders = [];
+            
+            // Inicializar UI
+            loadInitialData();
+            showNotification('⚠️ Funcionando en modo offline - Los datos no se sincronizarán', 'warning');
+        }
+        
+        // Inicializar datos por defecto
+        async function initializeDefaultData() {
+            try {
+                // Verificar y crear operadores por defecto
+                const operatorsRef = firebase.ref(firebase.database, 'operatorsByMachine');
+                const operatorsSnapshot = await firebase.get(operatorsRef);
+                
+                if (!operatorsSnapshot.exists()) {
+                    const defaultOperators = {
+                        'Impresora 15': ["Operador 1"],
+                        'Impresora 16': ["Operador 2"],
+                        'Impresora 17': ["Operador 3"],
+                        'Laminadora 24': ["Operador 4"],
+                        'Laminadora 25': ["Operador 5"]
+                    };
+                    await firebase.set(operatorsRef, defaultOperators);
+                    operatorsByMachine = defaultOperators;
+                }
+                
+                // Verificar y crear operadores de recuperación por defecto
+                const recoveryRef = firebase.ref(firebase.database, 'recoveryOperators');
+                const recoverySnapshot = await firebase.get(recoveryRef);
+                
+                if (!recoverySnapshot.exists()) {
+                    const defaultRecoveryOperators = ["Operador Recuperación 1", "Operador Recuperación 2"];
+                    await firebase.set(recoveryRef, defaultRecoveryOperators);
+                    recoveryOperators = defaultRecoveryOperators;
+                }
+                
+                // Verificar y crear medidas por defecto
+                const measuresRef = firebase.ref(firebase.database, 'measures');
+                const measuresSnapshot = await firebase.get(measuresRef);
+                
+                if (!measuresSnapshot.exists()) {
+                    const defaultMeasures = {
+                        "Bobina": ["2200 x 2500", "1800 x 2000", "1500 x 1800"],
+                        "Papel de ajuste": ["1000", "1500", "2000"]
+                    };
+                    await firebase.set(measuresRef, defaultMeasures);
+                    measures = defaultMeasures;
+                }
+                
+                // Verificar y crear configuración por defecto
+                const configRef = firebase.ref(firebase.database, 'config');
+                const configSnapshot = await firebase.get(configRef);
+                
+if (!configSnapshot.exists()) {
+    const defaultConfig = {
+        monthlyLimit24: 10000,
+        monthlyLimit25: 10000,
+        usedMeters24: 0,
+        usedMeters25: 0,
+        orderCounter: 1000
+    };
+    await firebase.set(configRef, defaultConfig);
+    monthlyLimit24 = defaultConfig.monthlyLimit24;
+    monthlyLimit25 = defaultConfig.monthlyLimit25;
+    usedMeters24 = defaultConfig.usedMeters24;
+    usedMeters25 = defaultConfig.usedMeters25;
+    orderCounter = defaultConfig.orderCounter;
+}
+                
+            } catch (error) {
+                console.error('Error inicializando datos por defecto:', error);
+            }
+        }
+        
+        // Configurar listeners de Firebase
+        function setupFirebaseListeners() {
+            // Listener para pedidos
+            const ordersRef = firebase.ref(firebase.database, 'orders');
+            ordersListener = firebase.onValue(ordersRef, (snapshot) => {
+                const previousOrders = [...orders]; // Guardar estado anterior
+                
+                if (snapshot.exists()) {
+                    const ordersData = snapshot.val();
+                    orders = Object.keys(ordersData).map(key => ({
+                        ...ordersData[key],
+                        firebaseKey: key
+                    }));
+                } else {
+                    orders = [];
+                }
+                
+                // Detectar nuevos pedidos pendientes para mostrar alarma
+                if (previousOrders.length > 0) {
+                    const newPendingOrders = orders.filter(order => {
+                        const wasInPrevious = previousOrders.some(prevOrder => prevOrder.id === order.id);
+                        return !wasInPrevious && order.status === 'pending';
+                    });
+                    
+                    // Si hay nuevos pedidos pendientes y estamos en el área de recuperación
+                    if (newPendingOrders.length > 0) {
+                        const recoveryTab = document.getElementById('recovery');
+                        if (recoveryTab && recoveryTab.classList.contains('active')) {
+                            // Mostrar alarma para el pedido más reciente
+                            const latestOrder = newPendingOrders[newPendingOrders.length - 1];
+                            showNewOrderAlarm(latestOrder);
+                        }
+                    }
+                }
+                
+                updateOrdersList();
+                updateStats();
+                if (charts.orders) updateCharts();
+            });
+            
+            // Listener para configuración
+            const configRef = firebase.ref(firebase.database, 'config');
+configListener = firebase.onValue(configRef, (snapshot) => {
+    if (snapshot.exists()) {
+        const config = snapshot.val();
+        monthlyLimit24 = config.monthlyLimit24 || 10000;
+        monthlyLimit25 = config.monthlyLimit25 || 10000;
+        usedMeters24 = config.usedMeters24 || 0;
+        usedMeters25 = config.usedMeters25 || 0;
+        orderCounter = config.orderCounter || 1000;
+        
+        updateMachineStatus();
+        updateConfigPanel();
+    }
+});
+            
+            // Listener para operadores
+            const operatorsRef = firebase.ref(firebase.database, 'operatorsByMachine');
+            operatorsListener = firebase.onValue(operatorsRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    operatorsByMachine = snapshot.val();
+                    // Actualizar la UI cuando cambien los datos
+                    setTimeout(() => {
+                        updateOperatorListByMachine();
+                    }, 100);
+                } else {
+                    operatorsByMachine = {};
+                }
+            });
+            
+            const recoveryRef = firebase.ref(firebase.database, 'recoveryOperators');
+            firebase.onValue(recoveryRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    recoveryOperators = snapshot.val();
+                    setTimeout(() => {
+                        updateRecoveryOperatorsList();
+                    }, 100);
+                } else {
+                    recoveryOperators = [];
+                }
+            });
+            
+            // Listener para medidas
+            const measuresRef = firebase.ref(firebase.database, 'measures');
+            measuresListener = firebase.onValue(measuresRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    measures = snapshot.val();
+                    setTimeout(() => {
+                        updateMeasuresList();
+                    }, 100);
+                } else {
+                    measures = { "Bobina": [], "Papel de ajuste": [] };
+                }
+            });
+        }
+        
+        // Cargar datos iniciales
+        async function loadInitialData() {
+            try {
+                // Los datos se cargarán automáticamente a través de los listeners
+                updateOperatorListByMachine();
+                updateRecoveryOperatorsList();
+                updateMeasuresList();
+                updateOrdersList();
+                updateStats();
+                initCharts();
+                updateConfigPanel();
+                updateMachineStatus();
+            } catch (error) {
+                console.error('Error cargando datos iniciales:', error);
+            }
+        }
+        
+        // Funciones para guardar en Firebase con manejo de errores
+        async function saveOrderToFirebase(order) {
+            try {
+                if (!firebaseInitialized) {
+                    throw new Error('Firebase no está inicializado');
+                }
+                
+                const ordersRef = firebase.ref(firebase.database, 'orders');
+                await firebase.push(ordersRef, order);
+                
+                // Actualizar contador
+                const configRef = firebase.ref(firebase.database, 'config/orderCounter');
+                await firebase.set(configRef, orderCounter);
+                
+            } catch (error) {
+                console.error('Error guardando pedido en Firebase:', error);
+                
+                if (error.code === 'PERMISSION_DENIED') {
+                    // Guardar localmente si no hay permisos
+                    order.firebaseKey = 'local_' + Date.now();
+                    orders.push(order);
+                    localStorage.setItem('orders', JSON.stringify(orders));
+                    localStorage.setItem('orderCounter', orderCounter.toString());
+                    updateOrdersList();
+                    updateStats();
+                    showNotification('⚠️ Pedido guardado localmente (sin sincronización)', 'warning');
+                    return;
+                }
+                
+                throw error;
+            }
+        }
+        
+        async function updateOrderInFirebase(order) {
+            try {
+                if (!firebaseInitialized) {
+                    throw new Error('Firebase no está inicializado');
+                }
+                
+                if (order.firebaseKey && !order.firebaseKey.startsWith('local_')) {
+                    const orderRef = firebase.ref(firebase.database, `orders/${order.firebaseKey}`);
+                    const orderData = { ...order };
+                    delete orderData.firebaseKey;
+                    await firebase.set(orderRef, orderData);
+                } else {
+                    // Si es local, actualizar en localStorage
+                    const localIndex = orders.findIndex(o => o.id === order.id);
+                    if (localIndex !== -1) {
+                        orders[localIndex] = order;
+                        localStorage.setItem('orders', JSON.stringify(orders));
+                        updateOrdersList();
+                        updateStats();
+                    }
+                }
+            } catch (error) {
+                console.error('Error actualizando pedido:', error);
+                if (error.code === 'PERMISSION_DENIED') {
+                    showNotification('⚠️ Sin permisos para actualizar en Firebase', 'warning');
+                }
+                throw error;
+            }
+        }
+        
+        async function deleteOrderFromFirebase(order) {
+            try {
+                if (!firebaseInitialized) {
+                    throw new Error('Firebase no está inicializado');
+                }
+                
+                if (order.firebaseKey && !order.firebaseKey.startsWith('local_')) {
+                    const orderRef = firebase.ref(firebase.database, `orders/${order.firebaseKey}`);
+                    await firebase.remove(orderRef);
+                } else {
+                    // Si es local, eliminar de localStorage
+                    orders = orders.filter(o => o.id !== order.id);
+                    localStorage.setItem('orders', JSON.stringify(orders));
+                    updateOrdersList();
+                    updateStats();
+                }
+            } catch (error) {
+                console.error('Error eliminando pedido:', error);
+                if (error.code === 'PERMISSION_DENIED') {
+                    showNotification('⚠️ Sin permisos para eliminar en Firebase', 'warning');
+                }
+                throw error;
+            }
+        }
+        
+        async function saveConfigToFirebase() {
+            try {
+                if (!firebaseInitialized) {
+                    throw new Error('Firebase no está inicializado');
+                }
+                
+const configData = {
+    monthlyLimit24,
+    monthlyLimit25,
+    usedMeters24,
+    usedMeters25,
+    orderCounter
+};
+                const configRef = firebase.ref(firebase.database, 'config');
+                await firebase.set(configRef, configData);
+            } catch (error) {
+                console.error('Error guardando configuración:', error);
+                if (error.code === 'PERMISSION_DENIED') {
+                    // Guardar localmente
+                    localStorage.setItem('monthlyLimit24', monthlyLimit24.toString());
+                    localStorage.setItem('monthlyLimit25', monthlyLimit25.toString());
+                    localStorage.setItem('usedMeters24', usedMeters24.toString());
+                    localStorage.setItem('usedMeters25', usedMeters25.toString());
+                    localStorage.setItem('orderCounter', orderCounter.toString());
+                    showNotification('⚠️ Configuración guardada localmente', 'warning');
+                    return;
+                }
+                throw error;
+            }
+        }
+        
+        async function saveOperatorsToFirebase() {
+            try {
+                if (!firebaseInitialized) {
+                    throw new Error('Firebase no está inicializado');
+                }
+                
+                const operatorsRef = firebase.ref(firebase.database, 'operatorsByMachine');
+                await firebase.set(operatorsRef, operatorsByMachine);
+            } catch (error) {
+                console.error('Error guardando operadores:', error);
+                if (error.code === 'PERMISSION_DENIED') {
+                    localStorage.setItem('operatorsByMachine', JSON.stringify(operatorsByMachine));
+                    showNotification('⚠️ Operadores guardados localmente', 'warning');
+                    return;
+                }
+                throw error;
+            }
+        }
+        
+        async function saveRecoveryOperatorsToFirebase() {
+            try {
+                if (!firebaseInitialized) {
+                    throw new Error('Firebase no está inicializado');
+                }
+                
+                const recoveryRef = firebase.ref(firebase.database, 'recoveryOperators');
+                await firebase.set(recoveryRef, recoveryOperators);
+            } catch (error) {
+                console.error('Error guardando operadores de recuperación:', error);
+                if (error.code === 'PERMISSION_DENIED') {
+                    localStorage.setItem('recoveryOperators', JSON.stringify(recoveryOperators));
+                    showNotification('⚠️ Operadores de recuperación guardados localmente', 'warning');
+                    return;
+                }
+                throw error;
+            }
+        }
+        
+        async function saveMeasuresToFirebase() {
+            try {
+                if (!firebaseInitialized) {
+                    throw new Error('Firebase no está inicializado');
+                }
+                
+                const measuresRef = firebase.ref(firebase.database, 'measures');
+                await firebase.set(measuresRef, measures);
+            } catch (error) {
+                console.error('Error guardando medidas:', error);
+                if (error.code === 'PERMISSION_DENIED') {
+                    localStorage.setItem('measures', JSON.stringify(measures));
+                    showNotification('⚠️ Medidas guardadas localmente', 'warning');
+                    return;
+                }
+                throw error;
+            }
+        }
+        
+        // Actualizar estado visual de las máquinas laminadoras
+        function updateMachineStatus() {
+            updateMachineCard('Laminadora 24', usedMeters24);
+            updateMachineCard('Laminadora 25', usedMeters25);
+        }
+        
+function updateMachineCard(machine, usedMeters) {
+    const machineNumber = machine.includes('24') ? '24' : '25';
+    const monthlyLimit = machineNumber === '24' ? monthlyLimit24 : monthlyLimit25;
+    const remaining = monthlyLimit - usedMeters;
+    const percentage = (usedMeters / monthlyLimit) * 100;
+            
+            const statusElement = document.getElementById(`status${machineNumber}`);
+            const btnElement = document.getElementById(`btn${machineNumber}`);
+            const metersInfoElement = document.getElementById(`metersInfo${machineNumber}`);
+            
+            if (remaining <= 0) {
+                statusElement.textContent = 'Sin Material';
+                statusElement.className = 'machine-status limited';
+                btnElement.disabled = true;
+                btnElement.textContent = 'Sin Material Disponible';
+                btnElement.className = 'btn';
+            } else {
+                statusElement.textContent = 'Activa';
+                statusElement.className = 'machine-status';
+                btnElement.disabled = false;
+                btnElement.textContent = 'Solicitar Pedido';
+                btnElement.className = 'btn';
+            }
+            
+            // Mostrar información de metros
+            const statusColor = percentage > 80 ? '#e74c3c' : percentage > 60 ? '#f39c12' : '#27ae60';
+            metersInfoElement.innerHTML = `
+                <div style="font-size: 0.8em;">
+                    <strong>Metros disponibles: ${remaining}m</strong><br>
+                    <div style="background: rgba(255,255,255,0.3); border-radius: 10px; height: 6px; margin: 5px 0;">
+                        <div style="background: ${statusColor}; height: 100%; width: ${Math.min(percentage, 100)}%; border-radius: 10px;"></div>
+                    </div>
+                    <small>${percentage.toFixed(1)}% usado del límite mensual</small>
+                </div>
+            `;
+        }
+        
+        // Crear sonido de alarma programáticamente
+        function createAlarmSound() {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.frequency.setValueAtTime(400, audioContext.currentTime + 0.5);
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime + 1);
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 1);
+            
+            return { oscillator, audioContext };
+        }
+        
+        // Reproducir sonido de alarma en bucle
+        function startAlarmSound() {
+            if (alarmSoundPlaying) return;
+            alarmSoundPlaying = true;
+            
+            function playAlarmLoop() {
+                if (!alarmSoundPlaying) return;
+                
+                try {
+                    createAlarmSound();
+                } catch (e) {
+                    console.log('Audio context not available');
+                }
+                
+                setTimeout(playAlarmLoop, 1200);
+            }
+            
+            playAlarmLoop();
+        }
+        
+        // Detener sonido de alarma
+        function stopAlarmSound() {
+            alarmSoundPlaying = false;
+        }
+        
+        // Gestión de pestañas
+        function showTab(tabName) {
+            const tabs = document.querySelectorAll('.tab-content');
+            const navTabs = document.querySelectorAll('.nav-tab');
+            
+            tabs.forEach(tab => tab.classList.remove('active'));
+            navTabs.forEach(tab => tab.classList.remove('active'));
+            
+            document.getElementById(tabName).classList.add('active');
+            
+            // Encuentra el botón que corresponde a la pestaña y lo activa
+            document.querySelector(`.nav-tab[onclick="showTab('${tabName}')"]`).classList.add('active');
+            
+            if (tabName === 'analytics') {
+                setTimeout(() => updateCharts(), 100);
+            }
+            if (tabName === 'operators') {
+                updateOperatorListByMachine();
+                updateRecoveryOperatorsList();
+            }
+            if (tabName === 'recovery') {
+                // Verificar si hay pedidos pendientes nuevos al entrar a recuperación
+                checkForNewPendingOrders();
+            }
+        }
+        
+        // Verificar pedidos pendientes nuevos
+        function checkForNewPendingOrders() {
+            const newPendingOrders = orders.filter(order => 
+                order.status === 'pending' && !order.viewed
+            );
+            
+            if (newPendingOrders.length > 0) {
+                // Mostrar alarma para el pedido más reciente
+                const latestOrder = newPendingOrders[newPendingOrders.length - 1];
+                showNewOrderAlarm(latestOrder);
+                
+                // Marcar pedidos como vistos después de mostrar la alarma
+                setTimeout(async () => {
+                    for (const order of newPendingOrders) {
+                        order.viewed = true;
+                        try {
+                            await updateOrderInFirebase(order);
+                        } catch (error) {
+                            console.log('Error marcando pedido como visto:', error);
+                        }
+                    }
+                }, 1000);
+            }
+        }
+        
+        // Gestión de operadores por máquina
+        async function addOperatorToMachine() {
+            const machine = document.getElementById('machineSelectOperators').value;
+            const input = document.getElementById('newOperator');
+            const name = input.value.trim();
+            
+            if (name) {
+                if (!operatorsByMachine[machine]) {
+                    operatorsByMachine[machine] = [];
+                }
+                if (!operatorsByMachine[machine].includes(name)) {
+                    operatorsByMachine[machine].push(name);
+                    await saveOperatorsToFirebase();
+                    input.value = '';
+                }
+            }
+        }
+        
+        async function removeOperatorFromMachine(operatorName) {
+            const machine = document.getElementById('machineSelectOperators').value;
+            operatorsByMachine[machine] = operatorsByMachine[machine].filter(op => op !== operatorName);
+            await saveOperatorsToFirebase();
+        }
+        
+        function updateOperatorListByMachine() {
+            const machineSelect = document.getElementById('machineSelectOperators');
+            const container = document.getElementById('operatorsListByMachine');
+            
+            if (!machineSelect || !container) return;
+            
+            const machine = machineSelect.value;
+            const operators = operatorsByMachine[machine] || [];
+            
+            container.innerHTML = operators.map(operator => `
+                <div class="operator-tag">
+                    <span>${operator}</span>
+                    <button class="operator-remove" onclick="removeOperatorFromMachine('${operator.replace(/'/g, "\\'")}')">×</button>
+                </div>
+            `).join('');
+        }
+        
+        // Gestión de operadores del área de recuperación
+        async function addRecoveryOperator() {
+            const input = document.getElementById('newRecoveryOperator');
+            const name = input.value.trim();
+            
+            if (name) {
+                if (!recoveryOperators.includes(name)) {
+                    recoveryOperators.push(name);
+                    await saveRecoveryOperatorsToFirebase();
+                    input.value = '';
+                }
+            }
+        }
+        
+        async function removeRecoveryOperator(operatorName) {
+            recoveryOperators = recoveryOperators.filter(op => op !== operatorName);
+            await saveRecoveryOperatorsToFirebase();
+        }
+        
+        function updateRecoveryOperatorsList() {
+            const container = document.getElementById('recoveryOperatorsList');
+            if (container) {
+                container.innerHTML = recoveryOperators.map(operator => `
+                    <div class="operator-tag">
+                        <span>${operator}</span>
+                        <button class="operator-remove" onclick="removeRecoveryOperator('${operator}')">×</button>
+                    </div>
+                `).join('');
+            }
+        }
+        
+        function updateOperatorSelect() {
+            const select = document.getElementById('operatorSelect');
+            select.innerHTML = '<option value="">Seleccione un operador</option>';
+            const operators = operatorsByMachine[currentMachine] || [];
+            operators.forEach(operator => {
+                const option = document.createElement('option');
+                option.value = operator;
+                option.textContent = operator;
+                select.appendChild(option);
+            });
+        }
+        
+        // Gestión de medidas de material
+        async function addMeasure() {
+            const materialType = document.getElementById('materialTypeManager').value;
+            const measure = document.getElementById('newMeasure').value.trim();
+            
+            if (measure) {
+                if (!measures[materialType]) {
+                    measures[materialType] = [];
+                }
+                if (!measures[materialType].includes(measure)) {
+                    measures[materialType].push(measure);
+                    await saveMeasuresToFirebase();
+                    document.getElementById('newMeasure').value = '';
+                }
+            }
+        }
+        
+        async function removeMeasure(materialType, measureName) {
+            measures[materialType] = measures[materialType].filter(m => m !== measureName);
+            await saveMeasuresToFirebase();
+        }
+        
+        function updateMeasuresList() {
+            const materialTypeManager = document.getElementById('materialTypeManager');
+            const container = document.getElementById('measuresList');
+            
+            if (!materialTypeManager || !container) return;
+            
+            const materialType = materialTypeManager.value;
+            const materialMeasures = measures[materialType] || [];
+            
+            container.innerHTML = materialMeasures.map(measure => `
+                <div class="operator-tag">
+                    <span>${measure}</span>
+                    <button class="operator-remove" onclick="removeMeasure('${materialType}', '${measure.replace(/'/g, "\\'")}')">×</button>
+                </div>
+            `).join('');
+        }
+        
+        // Modal de pedidos
+        function openOrderModal(machine) {
+            currentMachine = machine;
+            document.getElementById('modalTitle').textContent = `Solicitar Pedido - ${machine}`;
+            document.getElementById('orderModal').style.display = 'block';
+            updateOperatorSelect();
+            updateMeasuresDropdown();
+            
+            // Verificar límite para laminadoras
+            if (machine.includes('Laminadora')) {
+                checkLaminadoraLimit();
+            }
+        }
+        
+function closeModal() {
+    document.getElementById('orderModal').style.display = 'none';
+    document.getElementById('limitWarning').style.display = 'none';
+}
+
+function toggleDateField() {
+    const checkbox = document.getElementById('differentDateCheck');
+    const dateContainer = document.getElementById('dateFieldContainer');
+    const dateInput = document.getElementById('deliveryDate');
+    
+    if (checkbox.checked) {
+        dateContainer.style.display = 'block';
+        // Establecer fecha mínima como mañana
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        dateInput.min = tomorrow.toISOString().split('T')[0];
+    } else {
+        dateContainer.style.display = 'none';
+        dateInput.value = '';
+    }
+}
+        // Actualizar labels de materiales según el tipo seleccionado
+        function updateMaterialLabels(selectElement) {
+            const materialType = selectElement.value;
+            const row = selectElement.parentElement;
+            const rollsInput = row.querySelector('.material-rolls');
+            const metersInput = row.querySelector('.material-meters');
+            
+            if (materialType === 'Bobina') {
+                rollsInput.placeholder = 'Unidades';
+                rollsInput.title = 'Número de unidades de bobina';
+                metersInput.style.display = 'none';
+                metersInput.required = false;
+            } else if (materialType === 'Papel de ajuste') {
+                rollsInput.placeholder = 'Rollos';
+                rollsInput.title = 'Número de rollos de papel de ajuste';
+                metersInput.style.display = 'block';
+                metersInput.required = true;
+                metersInput.placeholder = 'Metros por rollo';
+                metersInput.title = 'Metros por rollo de papel de ajuste';
+            } else {
+                rollsInput.placeholder = 'Cantidad';
+                metersInput.style.display = 'none';
+                metersInput.required = false;
+            }
+        }
+        
+        function updateMeasuresDropdown(selectElement) {
+            const materialType = selectElement ? selectElement.value : document.querySelector('.material-type').value;
+            const measureSelect = selectElement ? selectElement.nextElementSibling : document.querySelector('.material-measure-select');
+            
+            if (measureSelect.tagName !== 'SELECT') {
+                return; // Evita errores si no es el dropdown
+            }
+
+            measureSelect.innerHTML = '<option value="">Seleccione medida</option>';
+            const materialMeasures = measures[materialType] || [];
+            materialMeasures.forEach(measure => {
+                const option = document.createElement('option');
+                option.value = measure;
+                option.textContent = measure;
+                measureSelect.appendChild(option);
+            });
+            
+            // Actualizar labels cuando cambie el tipo
+            if (selectElement) {
+                updateMaterialLabels(selectElement);
+            }
+        }
+        
+        // Gestión de materiales
+        function addItem() {
+            const container = document.getElementById('materialItems');
+            const newItem = document.createElement('div');
+            newItem.className = 'item-row';
+            newItem.innerHTML = `
+                <select class="material-type" onchange="updateMeasuresDropdown(this); updateMaterialLabels(this)">
+                    <option value="">Seleccione material</option>
+                    <option value="Bobina">Bobina</option>
+                    <option value="Papel de ajuste">Papel de ajuste</option>
+                </select>
+                <select class="material-measure-select">
+                    <option value="">Seleccione medida</option>
+                </select>
+                <input type="number" class="material-rolls" placeholder="Cantidad" min="1" value="1" title="Unidades para bobinas, Rollos para papel de ajuste">
+                <input type="number" class="material-meters" placeholder="Metros por rollo" min="1" title="Solo para papel de ajuste" style="display: none;">
+                <button type="button" class="remove-item" onclick="removeItem(this)">×</button>
+            `;
+            container.appendChild(newItem);
+        }
+        
+        function removeItem(button) {
+            button.parentElement.remove();
+        }
+        
+        // Verificar límite de laminadoras
+function checkLaminadoraLimit() {
+    const machineNumber = currentMachine.includes('24') ? '24' : '25';
+    const usedMeters = machineNumber === '24' ? usedMeters24 : usedMeters25;
+    const monthlyLimit = machineNumber === '24' ? monthlyLimit24 : monthlyLimit25;
+    const remaining = monthlyLimit - usedMeters;
+            const warningDiv = document.getElementById('limitWarning');
+            const submitBtn = document.getElementById('submitBtn');
+            
+            if (remaining <= 0) {
+                warningDiv.style.display = 'block';
+                warningDiv.innerHTML = '⚠️ <strong>Sin material disponible</strong><br>Se ha agotado el límite mensual de metros para esta laminadora. Contacte al área de configuración.';
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Sin Material Disponible';
+            } else if (remaining < 1000) {
+                warningDiv.style.display = 'block';
+                warningDiv.innerHTML = `⚠️ <strong>Advertencia:</strong> Quedan solo ${remaining} metros disponibles para esta laminadora este mes.<br><small>El sistema verificará que su pedido no exceda este límite.</small>`;
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Enviar Pedido';
+            } else {
+                warningDiv.style.display = 'none';
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Enviar Pedido';
+            }
+        }
+        
+        // Enviar pedido
+        async function submitOrder() {
+            if (!firebaseInitialized) {
+                showNotification('❌ Firebase no está conectado. Intente nuevamente.', 'error');
+                return;
+            }
+            
+            try {
+                const materialRows = document.querySelectorAll('.item-row');
+                let totalOrderMeters = 0;
+                
+                const operator = document.getElementById('operatorSelect').value;
+                const observations = document.getElementById('observations').value;
+                const deliveryTime = document.getElementById('deliveryTime').value;     
+                const deliveryDate = document.getElementById('differentDateCheck').checked 
+                      ? document.getElementById('deliveryDate').value 
+                      : null;          
+                if (!operator) {
+                    alert('Por favor seleccione un operador');
+                    return;
+                }
+                
+                const materials = [];
+                let hasValidMaterial = false;
+                
+                materialRows.forEach(row => {
+                    const type = row.querySelector('.material-type').value;
+                    const measure = row.querySelector('.material-measure-select').value;
+                    const rolls = row.querySelector('.material-rolls').value;
+                    const meters = row.querySelector('.material-meters').value;
+                    
+                    if (type && measure && rolls) {
+                        let materialMeters = 0;
+                        let totalItemMeters = 0;
+                        let materialDescription = '';
+                        
+                        if (type === 'Papel de ajuste') {
+                            // Para papel de ajuste: requiere metros
+                            if (!meters) {
+                                alert('Por favor ingrese los metros por rollo para papel de ajuste');
+                                return;
+                            }
+                            materialMeters = parseInt(meters);
+                            totalItemMeters = parseInt(rolls) * materialMeters;
+                            materialDescription = `${parseInt(rolls)} rollos`;
+                        } else if (type === 'Bobina') {
+                            // Para bobinas: no necesita metros
+                            materialMeters = 0;
+                            totalItemMeters = 0;
+                            materialDescription = `${parseInt(rolls)} unidades`;
+                        }
+                        
+                        materials.push({
+                            type: type,
+                            measure: measure,
+                            quantity: parseInt(rolls),
+                            meters: materialMeters,
+                            totalMeters: totalItemMeters,
+                            description: materialDescription,
+                            quantityType: type === 'Bobina' ? 'unidades' : 'rollos'
+                        });
+                        hasValidMaterial = true;
+                        
+                        // Sumar metros solo para laminadoras y solo si es papel de ajuste
+                        if (currentMachine.includes('Laminadora') && type === 'Papel de ajuste' && materialMeters > 0) {
+                            totalOrderMeters += totalItemMeters;
+                        }
+                    }
+                });
+                
+                if (!hasValidMaterial) {
+                    alert('Por favor agregue al menos un material válido');
+                    return;
+                }
+                
+                // Verificar límite para laminadoras
+if (currentMachine.includes('Laminadora')) {
+    const machineNumber = currentMachine.includes('24') ? '24' : '25';
+    const usedMeters = machineNumber === '24' ? usedMeters24 : usedMeters25;
+    const monthlyLimit = machineNumber === '24' ? monthlyLimit24 : monthlyLimit25;
+    const remaining = monthlyLimit - usedMeters;
+                    
+                    if (totalOrderMeters > remaining) {
+                        alert(`No hay suficientes metros disponibles. Pedido requiere: ${totalOrderMeters}m, Disponible: ${remaining}m`);
+                        return;
+                    }
+                    if (remaining <= 0) {
+                        showNotification('⌛ No hay material disponible para laminación', 'error');
+                        return;
+                    }
+                }
+                
+                const order = {
+                    id: ++orderCounter,
+                    machine: currentMachine,
+                    operator: operator,
+                    materials: materials,
+                    observations: observations,
+                    deliveryTime: deliveryTime,
+                    deliveryDate: deliveryDate,
+                    status: 'pending',
+                    timestamp: new Date().toISOString(),
+                    assignedTo: '',
+                    sentBy: '',
+                    totalMeters: totalOrderMeters,
+                    viewed: false // Marcar como no visto inicialmente
+                };
+                
+                // Guardar en Firebase
+                await saveOrderToFirebase(order);
+                
+                // Limpiar formulario
+                document.getElementById('operatorSelect').value = '';
+                document.getElementById('observations').value = '';
+                document.getElementById('deliveryTime').value = '';
+                document.getElementById('differentDateCheck').checked = false;
+                document.getElementById('deliveryDate').value = '';
+                document.getElementById('dateFieldContainer').style.display = 'none';
+                document.getElementById('materialItems').innerHTML = `
+                    <div class="item-row">
+                        <select class="material-type" onchange="updateMeasuresDropdown(this); updateMaterialLabels(this)">
+                            <option value="">Seleccione material</option>
+                            <option value="Bobina">Bobina</option>
+                            <option value="Papel de ajuste">Papel de ajuste</option>
+                        </select>
+                        <select class="material-measure-select">
+                            <option value="">Seleccione medida</option>
+                        </select>
+                        <input type="number" class="material-rolls" placeholder="Cantidad" min="1" value="1" title="Unidades para bobinas, Rollos para papel de ajuste">
+                        <input type="number" class="material-meters" placeholder="Metros por rollo" min="1" title="Solo para papel de ajuste" style="display: none;">
+                        <button type="button" class="remove-item" onclick="removeItem(this)">×</button>
+                    </div>
+                `;
+                
+                closeModal();
+                showNotification('✅ Pedido enviado correctamente', 'success');
+                
+                // FORZAR MOSTRAR ALARMA: Si alguien está viendo recuperación, mostrar inmediatamente
+                setTimeout(() => {
+                    const recoveryTab = document.getElementById('recovery');
+                    if (recoveryTab && recoveryTab.classList.contains('active')) {
+                        showNewOrderAlarm(order);
+                    }
+                }, 500); // Dar tiempo para que se procese en Firebase
+                
+            } catch (error) {
+                console.error('Error enviando pedido:', error);
+                showNotification('❌ Error enviando pedido: ' + error.message, 'error');
+            }
+        }
+        
+        // Verificar si alguien está viendo recuperación y mostrar alarma
+        function checkAndShowAlarmInRecovery(order) {
+            // Solo mostrar la alarma si alguien está viendo el área de recuperación
+            const recoveryTab = document.getElementById('recovery');
+            if (recoveryTab.classList.contains('active')) {
+                showNewOrderAlarm(order);
+            }
+            // Si no están viendo recuperación, la alarma aparecerá cuando cambien a esa pestaña
+        }
+        
+        // Mostrar alarma roja para nuevo pedido (solo en área de recuperación)
+        function showNewOrderAlarm(order) {
+            // Verificar si ya existe una alarma para evitar duplicados
+            const existingAlarm = document.getElementById('newOrderAlarm');
+            if (existingAlarm) {
+                existingAlarm.remove();
+            }
+            
+            const alarm = document.createElement('div');
+            alarm.className = 'new-order-alarm';
+            alarm.id = 'newOrderAlarm';
+            
+            alarm.innerHTML = `
+                <div style="font-size: 2em; margin-bottom: 15px;">🚨</div>
+                <h2 style="margin-bottom: 15px;">¡NUEVO PEDIDO!</h2>
+                <div style="margin-bottom: 20px;">
+                    <p><strong>Pedido #${order.id}</strong></p>
+                    <p><strong>Máquina:</strong> ${order.machine}</p>
+                    <p><strong>Operador:</strong> ${order.operator}</p>
+${order.deliveryDate || order.deliveryTime ? `<p style="background: rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; margin-top: 10px;">
+    ${order.deliveryDate ? `<strong>📅 Fecha:</strong> ${new Date(order.deliveryDate).toLocaleDateString('es-ES', {weekday: 'short', day: 'numeric', month: 'short'})}<br>` : ''}
+    ${order.deliveryTime ? `<strong>🕐 Hora:</strong> <span style="font-size: 1.2em;">${order.deliveryTime}</span>` : ''}
+</p>` : ''}
+                </div>
+                <button class="btn" onclick="acceptAlarm()" style="background: #fff; color: #e74c3c; padding: 15px 30px; font-size: 1.1em; font-weight: bold;">
+                    ✅ ACEPTAR PEDIDO
+                </button>
+            `;
+            
+            document.body.appendChild(alarm);
+            
+            // Iniciar sonido de alarma
+            startAlarmSound();
+        }
+        
+        function acceptAlarm() {
+            const alarm = document.getElementById('newOrderAlarm');
+            if (alarm) {
+                alarm.remove();
+            }
+            
+            // Detener sonido de alarma
+            stopAlarmSound();
+            
+            // Solo actualizar la lista de pedidos, sin cambiar de pestaña
+            updateOrdersList();
+        }
+        
+        // Notificaciones
+        function showNotification(message, type = 'success') {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.style.background = type === 'success' ? '#27ae60' : type === 'warning' ? '#f39c12' : '#e74c3c';
+            notification.innerHTML = `
+                <strong>${message}</strong>
+                <br><small>${new Date().toLocaleString()}</small>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+        }
+        
+        // Gestión de la vista en pantalla completa
+        function toggleFullScreenAndShowOrders(machineName) {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen();
+            } else if (elem.webkitRequestFullscreen) { /* Safari */
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) { /* IE11 */
+                elem.msRequestFullscreen();
+            }
+
+            // Cambiar a la pestaña de recuperación y filtrar pedidos
+            showTab('recovery');
+            currentFilteredMachine = machineName;
+            updateOrdersList();
+            
+            // Escuchar el evento de salida de pantalla completa
+            document.addEventListener('fullscreenchange', exitHandler);
+            document.addEventListener('webkitfullscreenchange', exitHandler);
+            document.addEventListener('mozfullscreenchange', exitHandler);
+            document.addEventListener('MSFullscreenChange', exitHandler);
+        }
+        
+        function exitHandler() {
+            if (!document.fullscreenElement && !document.webkitIsFullScreen && !document.mozFullScreen && !document.msFullscreenElement) {
+                // Volver a la vista normal
+                currentFilteredMachine = null;
+                updateOrdersList();
+                showTab('machines');
+            }
+        }
+        
+function updateOrdersList() {
+    const container = document.getElementById('ordersList');
+    const filteredOrders = currentFilteredMachine 
+                        ? orders.filter(order => order.machine === currentFilteredMachine) 
+                        : orders;
+    
+    // Ordenar pedidos: más recientes primero
+    const sortedOrders = filteredOrders.sort((a, b) => {
+        return new Date(b.timestamp) - new Date(a.timestamp);
+    });
+    
+    const pendingOrders = sortedOrders.filter(order => order.status === 'pending');
+    
+    container.innerHTML = sortedOrders.map(order => `
+                <div class="order-item ${order.status}">
+                    <div class="order-header">
+                        <span class="order-number">#${order.id}</span>
+                        <span class="order-status status-${order.status}">
+                            ${getStatusText(order.status)}
+                        </span>
+                    </div>
+                    <div><strong>Máquina:</strong> ${order.machine}</div>
+                    <div><strong>Operador:</strong> ${order.operator}
+${order.deliveryDate || order.deliveryTime ? `<div style="background: #fff3cd; padding: 8px; border-radius: 5px; margin: 8px 0; border-left: 3px solid #f39c12;">
+    ${order.deliveryDate ? `<strong>📅 Fecha de entrega:</strong> <span style="font-size: 1.1em; font-weight: bold;">${new Date(order.deliveryDate).toLocaleDateString('es-ES', {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})}</span><br>` : ''}
+    ${order.deliveryTime ? `<strong>🕐 Hora deseada:</strong> <span style="font-size: 1.1em; font-weight: bold;">${order.deliveryTime}</span>` : ''}
+</div>` : ''}
+</div>
+                    <div><strong>Materiales:</strong></div>
+                    <ul style="margin-left: 20px;">
+                        ${order.materials.map(material => {
+                            let materialText = `${material.type} - ${material.measure}`;
+                            
+                            if (material.description) {
+                                // Nuevo formato con descripción
+                                materialText += ` (${material.description}`;
+                                if (material.meters && material.meters > 0) {
+                                    materialText += `, ${material.meters}m c/u, Total: ${material.totalMeters}m`;
+                                }
+                                materialText += ')';
+                            } else {
+                                // Formato anterior para compatibilidad
+                                if (material.rolls || material.quantity) {
+                                    const qty = material.quantity || material.rolls;
+                                    const unit = material.quantityType || (material.rolls ? 'rollos' : 'unidades');
+                                    materialText += ` (${qty} ${unit}`;
+                                    if (material.meters && material.meters > 0) {
+                                        materialText += `, ${material.meters}m c/u, Total: ${material.totalMeters}m`;
+                                    }
+                                    materialText += ')';
+                                }
+                            }
+                            
+                            return `<li>${materialText}</li>`;
+                        }).join('')}
+                    </ul>
+                    ${order.totalMeters ? `<div><strong>Total Metros:</strong> ${order.totalMeters}m</div>` : ''}
+                    ${order.observations ? `<div><strong>Observaciones:</strong> ${order.observations}</div>` : ''}
+                    <div><strong>Fecha:</strong> ${new Date(order.timestamp).toLocaleString()}</div>
+                    ${order.assignedTo ? `<div><strong>Asignado a:</strong> ${order.assignedTo}</div>` : ''}
+                    ${order.sentBy ? `<div><strong>Enviado por:</strong> ${order.sentBy}</div>` : ''}
+                    
+                    ${order.response ? `
+                        <div class="machine-response ${order.status}">
+                            <strong>Respuesta del Área de Recuperación:</strong><br>
+                            ${order.response}
+                            ${order.responseTime ? `<br><small>Respondido: ${new Date(order.responseTime).toLocaleString()}</small>` : ''}
+                        </div>
+                    ` : ''}
+                    
+                    <div class="response-section">
+                        <strong>Responder a la máquina:</strong>
+                        <div class="response-buttons">
+                            ${order.status === 'pending' ? `
+                                <button class="btn btn-warning" onclick="respondToOrder(${order.id}, 'preparing', '🔄 Pedido en preparación. Estimado: 15-20 minutos.')">
+                                    En Preparación
+                                </button>
+                                <button class="btn btn-danger" onclick="respondToOrder(${order.id}, 'no-material', '⌛ No hay material disponible en este momento.')">
+                                    Sin Material
+                                </button>
+                            ` : ''}
+                            ${order.status === 'preparing' ? `
+                                <button class="btn" onclick="markAsSent(${order.id})">
+                                    Marcar como Enviado
+                                </button>
+                                <button class="btn btn-danger" onclick="respondToOrder(${order.id}, 'no-material', '⌛ Material agotado durante preparación.')">
+                                    Sin Material
+                                </button>
+                            ` : ''}
+                    ${order.status === 'sent' && !order.confirmed ? `
+                                <div style="background: #f39c12; color: white; padding: 10px; border-radius: 8px; margin-top: 10px;">
+                                    ⏳ Esperando confirmación de entrega...
+                                    ${order.readyForConfirmation && currentFilteredMachine === order.machine ? `
+                                        <br><br>
+                                        <div style="background: #3498db; padding: 15px; border-radius: 8px; margin-top: 10px;">
+                                            <strong>📦 Su pedido ha llegado</strong><br>
+                                            Enviado por: ${order.sentBy}<br><br>
+                                            <button class="btn" onclick="showConfirmationDialog(${order.id})" 
+                                                    style="background: #27ae60; margin-top: 10px;">
+                                                ✅ Confirmar Recibido
+                                            </button>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            ` : ''}
+                            ${order.confirmed ? `
+                                <div style="background: #27ae60; color: white; padding: 10px; border-radius: 8px; margin-top: 10px;">
+                                    ✅ Entrega confirmada por ${order.confirmedBy}
+                                    <br><small>Confirmado: ${new Date(order.confirmedAt).toLocaleString()}</small>
+                                    ${order.confirmationComments ? `<br><br><strong>Comentarios de recepción:</strong><br>${order.confirmationComments}` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div style="margin-top: 10px;">
+                            <input type="text" placeholder="Mensaje personalizado..." id="customMessage${order.id}" style="width: 70%; margin-right: 10px;">
+                            <button class="btn btn-secondary" onclick="sendCustomResponse(${order.id})">Enviar</button>
+                        </div>
+                    </div>
+                                                   
+                    </div>
+                </div>
+            `).join('');
+            
+            document.getElementById('pendingCount').textContent = pendingOrders.length;
+        }
+        
+        function getStatusText(status) {
+            switch(status) {
+                case 'pending': return 'Pendiente';
+                case 'preparing': return 'En Preparación';
+                case 'sent': return 'Enviado';
+                case 'no-material': return 'Sin Material';
+                default: return status;
+            }
+        }
+        
+        // Responder a pedido
+        async function respondToOrder(orderId, status, message) {
+            try {
+                const order = orders.find(o => o.id === orderId);
+                if (order) {
+                    order.status = status;
+                    order.response = message;
+                    order.responseTime = new Date().toISOString();
+                    
+                    if (status === 'preparing') {
+                        const assignedOperator = prompt('Asignar operador para preparación:');
+                        if (assignedOperator) {
+                            order.assignedTo = assignedOperator;
+                            order.response += ` Asignado a: ${assignedOperator}`;
+                        }
+                    }
+                    
+                    await updateOrderInFirebase(order);
+                    
+                    // Simular notificación a la máquina
+                    showMachineNotification(order.machine, message, status);
+                    showNotification(`📤 Respuesta enviada a ${order.machine}`, 'success');
+                }
+            } catch (error) {
+                console.error('Error respondiendo al pedido:', error);
+                showNotification('❌ Error enviando respuesta: ' + error.message, 'error');
+            }
+        }
+        
+        // Enviar respuesta personalizada
+        async function sendCustomResponse(orderId) {
+            try {
+                const customMessage = document.getElementById(`customMessage${orderId}`).value.trim();
+                if (!customMessage) {
+                    alert('Por favor ingrese un mensaje');
+                    return;
+                }
+                
+                const order = orders.find(o => o.id === orderId);
+                if (order) {
+                    order.response = customMessage;
+                    order.responseTime = new Date().toISOString();
+                    
+                    await updateOrderInFirebase(order);
+                    
+                    showMachineNotification(order.machine, customMessage, 'custom');
+                    showNotification(`📤 Mensaje personalizado enviado a ${order.machine}`, 'success');
+                    
+                    document.getElementById(`customMessage${orderId}`).value = '';
+                }
+            } catch (error) {
+                console.error('Error enviando mensaje personalizado:', error);
+                showNotification('❌ Error enviando mensaje: ' + error.message, 'error');
+            }
+        }
+        
+        // Mostrar notificación a la máquina (simulación)
+        function showMachineNotification(machine, message, type) {
+            // Crear notificación específica para la máquina
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.style.background = type === 'no-material' ? '#e74c3c' : 
+                                         type === 'preparing' ? '#f39c12' : 
+                                         type === 'sent' ? '#27ae60' : '#3498db';
+            notification.style.left = '20px';
+            notification.style.right = 'auto';
+            notification.innerHTML = `
+                <strong>📟 ${machine}</strong><br>
+                ${message}<br>
+                <small>${new Date().toLocaleString()}</small>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 8000);
+        }
+        
+        // Actualizar estado de pedido (mantener para compatibilidad)
+        async function updateOrderStatus(orderId, status) {
+            try {
+                const order = orders.find(o => o.id === orderId);
+                if (order) {
+                    order.status = status;
+                    if (status === 'preparing') {
+                        const assignedOperator = prompt('Asignar operador para preparación:');
+                        if (assignedOperator) {
+                            order.assignedTo = assignedOperator;
+                            order.response = `🔄 Pedido en preparación. Asignado a: ${assignedOperator}`;
+                            order.responseTime = new Date().toISOString();
+                            showMachineNotification(order.machine, order.response, 'preparing');
+                        }
+                    }
+                    await updateOrderInFirebase(order);
+                }
+            } catch (error) {
+                console.error('Error actualizando estado del pedido:', error);
+                showNotification('❌ Error actualizando pedido: ' + error.message, 'error');
+            }
+        }
+        
+        // Marcar como enviado
+        function markAsSent(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (order) {
+                // Crear dropdown con operadores de recuperación
+                const operatorsOptions = recoveryOperators.map(op => 
+                    `<option value="${op}">${op}</option>`
+                ).join('');
+                
+                const selectHTML = `
+                    <div>
+                        <label>Operador que envía el pedido:</label>
+                        <select id="tempSentBySelect" style="width: 100%; margin-bottom: 10px;">
+                            <option value="">Seleccione operador</option>
+                            ${operatorsOptions}
+                        </select>
+                        <button onclick="confirmSentOrder(${orderId})" class="btn">Confirmar Envío</button>
+                        <button onclick="cancelSentOrder()" class="btn btn-secondary">Cancelar</button>
+                    </div>
+                `;
+                
+                // Mostrar selector temporal
+                const orderElement = document.querySelector(`[data-order-id="${orderId}"]`);
+                if (!orderElement) {
+                    // Si no existe el elemento, crear uno temporal
+                    const notification = document.createElement('div');
+                    notification.className = 'notification';
+                    notification.innerHTML = selectHTML;
+                    notification.id = 'tempSentSelector';
+                    document.body.appendChild(notification);
+                } else {
+                    orderElement.innerHTML += selectHTML;
+                }
+            }
+        }
+        
+        async function confirmSentOrder(orderId) {
+            try {
+                const sentBy = document.getElementById('tempSentBySelect').value;
+                if (!sentBy) {
+                    alert('Por favor seleccione un operador');
+                    return;
+                }
+                
+                const order = orders.find(o => o.id === orderId);
+                if (order) {
+                    order.status = 'sent';
+                    order.sentBy = sentBy;
+                    order.sentAt = new Date().toISOString();
+                    order.response = `📦 Pedido enviado por ${sentBy}. En camino a la máquina.`;
+                    order.responseTime = new Date().toISOString();
+                    
+                    await updateOrderInFirebase(order);
+                    showNotification(`✅ Pedido #${orderId} marcado como enviado`, 'success');
+                    
+                    // Notificar a la máquina que el pedido va en camino
+                    showMachineDeliveryNotification(order);
+                }
+                
+                // Limpiar selector temporal
+                const tempSelector = document.getElementById('tempSentSelector');
+                if (tempSelector) {
+                    tempSelector.remove();
+                }
+                cancelSentOrder();
+                
+            } catch (error) {
+                console.error('Error confirmando envío:', error);
+                showNotification('❌ Error confirmando envío: ' + error.message, 'error');
+            }
+        }
+        
+        function cancelSentOrder() {
+            const tempSelector = document.getElementById('tempSentSelector');
+            if (tempSelector) {
+                tempSelector.remove();
+            }
+            updateOrdersList(); // Actualizar para limpiar cualquier HTML temporal
+        }
+        
+        // Mostrar notificación de entrega a la máquina
+        async function showMachineDeliveryNotification(order) {
+            try {
+                // En lugar de mostrar notificación global, marcar el pedido para mostrar botón en vista de máquina
+                order.readyForConfirmation = true;
+                await updateOrderInFirebase(order);
+                
+                // Solo mostrar una pequeña notificación informativa
+                showNotification(`📦 Pedido #${order.id} enviado a ${order.machine}`, 'success');
+            } catch (error) {
+                console.error('Error mostrando notificación de entrega:', error);
+            }
+        }
+        
+        // Mostrar diálogo de confirmación con lista de operadores
+        function showConfirmationDialog(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return;
+            
+            const machineOperators = operatorsByMachine[order.machine] || [];
+            if (machineOperators.length === 0) {
+                alert('No hay operadores registrados para esta máquina. Vaya a la sección Operadores para agregar operadores.');
+                return;
+            }
+            
+            // Crear modal de confirmación
+            const confirmationModal = document.createElement('div');
+            confirmationModal.className = 'modal';
+            confirmationModal.id = 'confirmationModal';
+            confirmationModal.style.display = 'block';
+            
+            const operatorOptions = machineOperators.map(op => 
+                `<option value="${op}">${op}</option>`
+            ).join('');
+            
+            confirmationModal.innerHTML = `
+                <div class="modal-content" style="max-width: 500px;">
+                    <span class="close" onclick="closeConfirmationModal()">&times;</span>
+                    <h2>Confirmar Recepción de Pedido</h2>
+                    <div style="margin: 20px 0;">
+                        <p><strong>Pedido #${order.id}</strong></p>
+                        <p><strong>Máquina:</strong> ${order.machine}</p>
+                        <p><strong>Enviado por:</strong> ${order.sentBy}</p>
+                    </div>
+                    <div class="form-group">
+                        <label>Operador que recibe el pedido:</label>
+                        <select id="confirmationOperatorSelect" style="width: 100%; padding: 10px; margin: 10px 0;">
+                            <option value="">Seleccione operador</option>
+                            ${operatorOptions}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Comentarios (opcional):</label>
+                        <textarea id="confirmationComments" placeholder="Ej: Medidas correctas, material en buen estado..." 
+                                style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px; min-height: 80px; resize: vertical; font-family: inherit;"></textarea>
+                        <small style="color: #666; font-size: 0.9em;">Puede agregar observaciones sobre el material recibido, condiciones, etc.</small>
+                    </div>
+                    <div style="text-align: center; margin-top: 20px;">
+                        <button class="btn" onclick="confirmDeliveryWithOperator(${orderId})" style="margin-right: 10px;">
+                            ✅ Confirmar Recepción
+                        </button>
+                        <button class="btn btn-secondary" onclick="closeConfirmationModal()">
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(confirmationModal);
+            
+            // Prevenir que clics en el modal content cierren el modal
+            const modalContent = confirmationModal.querySelector('.modal-content');
+            modalContent.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+        }
+        
+        function closeConfirmationModal() {
+            const modal = document.getElementById('confirmationModal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+        
+        async function confirmDeliveryWithOperator(orderId) {
+            try {
+                const selectedOperator = document.getElementById('confirmationOperatorSelect').value;
+                const comments = document.getElementById('confirmationComments').value.trim();
+                
+                if (!selectedOperator) {
+                    alert('Por favor seleccione un operador');
+                    return;
+                }
+                
+                const order = orders.find(o => o.id === orderId);
+                if (order) {
+                    order.confirmed = true;
+                    order.confirmedBy = selectedOperator;
+                    order.confirmedAt = new Date().toISOString();
+                    order.completedAt = new Date().toISOString();
+                    order.readyForConfirmation = false; // Limpiar la marca
+                    order.confirmationComments = comments; // Guardar comentarios
+                    
+                    // NUEVA FUNCIONALIDAD: Descontar metros automáticamente para laminadoras
+                    if (order.machine.includes('Laminadora') && order.totalMeters > 0) {
+                        const machineNumber = order.machine.includes('24') ? '24' : '25';
+                        
+                        if (machineNumber === '24') {
+                            usedMeters24 += order.totalMeters;
+                        } else {
+                            usedMeters25 += order.totalMeters;
+                        }
+                        
+                        // Actualizar configuración en Firebase
+                        await saveConfigToFirebase();
+                        
+                        showNotification(`📏 Se han descontado ${order.totalMeters}m de la ${order.machine}`, 'success');
+                    }
+                    
+                    await updateOrderInFirebase(order);
+                    
+                    closeConfirmationModal();
+                    showNotification(`✅ Entrega confirmada por ${selectedOperator}`, 'success');
+                    
+                    // Notificar al área de recuperación
+                    showRecoveryConfirmationNotification(order);
+                }
+                
+            } catch (error) {
+                console.error('Error confirmando entrega:', error);
+                showNotification('❌ Error confirmando entrega: ' + error.message, 'error');
+            }
+        }
+        
+        // Mostrar confirmación al área de recuperación
+        function showRecoveryConfirmationNotification(order) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.style.background = '#27ae60';
+            notification.innerHTML = `
+                <strong>✅ Entrega Confirmada</strong><br>
+                Pedido #${order.id} - ${order.machine}<br>
+                Recibido por: ${order.confirmedBy}<br>
+                <small>${new Date().toLocaleString()}</small>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 8000);
+        }
+        
+        // Eliminar pedido
+        async function deleteOrder(orderId) {
+            if (confirm('¿Está seguro de eliminar este pedido?')) {
+                try {
+                    const order = orders.find(order => order.id === orderId);
+                    if (order) {
+                        await deleteOrderFromFirebase(order);
+                        showNotification('🗑️ Pedido eliminado', 'success');
+                    }
+                } catch (error) {
+                    console.error('Error eliminando pedido:', error);
+                    showNotification('❌ Error eliminando pedido: ' + error.message, 'error');
+                }
+            }
+        }
+        
+        // Configuración
+        function checkPassword() {
+            const password = document.getElementById('configPassword').value;
+            if (password === 'impresion123') {
+                document.getElementById('configPanel').style.display = 'block';
+                document.getElementById('configPassword').value = '';
+                updateConfigPanel();
+            } else {
+                alert('Contraseña incorrecta');
+            }
+        }
+        
+async function saveConfig() {
+    try {
+        const newLimit24 = parseInt(document.getElementById('monthlyLimit24').value);
+        const newLimit25 = parseInt(document.getElementById('monthlyLimit25').value);
+        monthlyLimit24 = newLimit24;
+        monthlyLimit25 = newLimit25;
+        await saveConfigToFirebase();
+        showNotification('✅ Configuración guardada', 'success');
+            } catch (error) {
+                console.error('Error guardando configuración:', error);
+                showNotification('❌ Error guardando configuración: ' + error.message, 'error');
+            }
+        }
+        
+        // NUEVA FUNCIONALIDAD: Reiniciar uso mensual
+        async function resetMonthlyUsage() {
+            if (confirm('¿Está seguro de reiniciar el uso mensual? Esto pondrá ambas laminadoras en 0 metros usados.')) {
+                try {
+                    usedMeters24 = 0;
+                    usedMeters25 = 0;
+                    await saveConfigToFirebase();
+                    showNotification('🔄 Uso mensual reiniciado para ambas laminadoras', 'success');
+                } catch (error) {
+                    console.error('Error reiniciando uso mensual:', error);
+                    showNotification('❌ Error reiniciando uso mensual: ' + error.message, 'error');
+                }
+            }
+        }
+        
+function updateConfigPanel() {
+    const monthlyLimit24Input = document.getElementById('monthlyLimit24');
+    const monthlyLimit25Input = document.getElementById('monthlyLimit25');
+    const usedMeters24Input = document.getElementById('usedMeters24');
+    const usedMeters25Input = document.getElementById('usedMeters25');
+    
+    if (monthlyLimit24Input) monthlyLimit24Input.value = monthlyLimit24;
+    if (monthlyLimit25Input) monthlyLimit25Input.value = monthlyLimit25;
+            if (usedMeters24Input) usedMeters24Input.value = usedMeters24;
+            if (usedMeters25Input) usedMeters25Input.value = usedMeters25;
+            
+            const statusDiv = document.getElementById('limitStatus');
+            if (!statusDiv) return;
+
+const remaining24 = monthlyLimit24 - usedMeters24;
+const remaining25 = monthlyLimit25 - usedMeters25;
+const percentage24 = (usedMeters24 / monthlyLimit24) * 100;
+const percentage25 = (usedMeters25 / monthlyLimit25) * 100;
+            
+            statusDiv.innerHTML = `
+                <div style="margin-top: 15px; padding: 15px; border-radius: 8px; background: #f8f9fa;">
+                    <h4>Estado del Límite Mensual</h4>
+                    
+                    <div style="margin: 15px 0;">
+                        <h5>Laminadora 24</h5>
+                        <div style="background: #e9ecef; border-radius: 10px; height: 20px; overflow: hidden;">
+                            <div style="background: ${percentage24 > 80 ? '#e17055' : percentage24 > 60 ? '#fdcb6e' : '#00b894'}; 
+                                        height: 100%; width: ${Math.min(percentage24, 100)}%; transition: width 0.3s ease;"></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 5px; font-size: 0.9em;">
+                            <span>Usado: ${usedMeters24}m</span>
+                            <span>${percentage24.toFixed(1)}%</span>
+                            <span>Disponible: ${remaining24}m</span>
+                        </div>
+                    </div>
+                    
+                    <div style="margin: 15px 0;">
+                        <h5>Laminadora 25</h5>
+                        <div style="background: #e9ecef; border-radius: 10px; height: 20px; overflow: hidden;">
+                            <div style="background: ${percentage25 > 80 ? '#e17055' : percentage25 > 60 ? '#fdcb6e' : '#00b894'}; 
+                                        height: 100%; width: ${Math.min(percentage25, 100)}%; transition: width 0.3s ease;"></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 5px; font-size: 0.9em;">
+                            <span>Usado: ${usedMeters25}m</span>
+                            <span>${percentage25.toFixed(1)}%</span>
+                            <span>Disponible: ${remaining25}m</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // También actualiza la lista de medidas
+            updateMeasuresList();
+            const materialTypeManager = document.getElementById('materialTypeManager');
+            if (materialTypeManager) {
+                materialTypeManager.addEventListener('change', updateMeasuresList);
+            }
+        }
+        
+        // Estadísticas
+        function updateStats() {
+            const total = orders.length;
+            const completed = orders.filter(o => o.confirmed).length;
+            const pending = orders.filter(o => o.status === 'pending').length;
+            const noMaterial = orders.filter(o => o.status === 'no-material').length;
+            const completionRate = total > 0 ? ((completed / total) * 100).toFixed(1) : 0;
+            
+            const totalOrdersEl = document.getElementById('totalOrders');
+            const completedOrdersEl = document.getElementById('completedOrders');
+            const pendingOrdersCountEl = document.getElementById('pendingOrdersCount');
+            const completionRateEl = document.getElementById('completionRate');
+            
+            if (totalOrdersEl) totalOrdersEl.textContent = total;
+            if (completedOrdersEl) completedOrdersEl.textContent = completed;
+            if (pendingOrdersCountEl) pendingOrdersCountEl.textContent = pending;
+            if (completionRateEl) completionRateEl.textContent = completionRate + '%';
+        }
+        
+        // Gráficas
+        function initCharts() {
+            // Gráfica de pedidos solicitados vs cumplidos por día
+            const ctx1 = document.getElementById('ordersChart');
+            if (!ctx1) return;
+            
+            charts.orders = new Chart(ctx1.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Pedidos Solicitados',
+                        data: [],
+                        borderColor: '#2c5aa0',
+                        backgroundColor: 'rgba(44, 90, 160, 0.1)',
+                        borderWidth: 3,
+                        fill: false,
+                        tension: 0.4,
+                        pointBackgroundColor: '#2c5aa0',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5
+                    }, {
+                        label: 'Pedidos Cumplidos',
+                        data: [],
+                        borderColor: '#27ae60',
+                        backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                        borderWidth: 3,
+                        fill: false,
+                        tension: 0.4,
+                        pointBackgroundColor: '#27ae60',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 20
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0,0,0,0.8)',
+                            titleColor: 'white',
+                            bodyColor: 'white',
+                            borderColor: 'rgba(255,255,255,0.2)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(0,0,0,0.1)'
+                            },
+                            ticks: {
+                                maxRotation: 45
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0,0,0,0.1)'
+                            },
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Gráfica de pedidos por máquina
+            const ctx2 = document.getElementById('machinesChart');
+            if (ctx2) {
+                charts.machines = new Chart(ctx2.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Impresora 15', 'Impresora 16', 'Impresora 17', 'Laminadora 24', 'Laminadora 25'],
+                        datasets: [{
+                            label: 'Total Pedidos',
+                            data: [0, 0, 0, 0, 0],
+                            backgroundColor: [
+                                'rgba(44, 90, 160, 0.8)',
+                                'rgba(52, 73, 94, 0.8)',
+                                'rgba(39, 174, 96, 0.8)',
+                                'rgba(243, 156, 18, 0.8)',
+                                'rgba(231, 76, 60, 0.8)'
+                            ],
+                            borderColor: [
+                                '#2c5aa0',
+                                '#34495e',
+                                '#27ae60',
+                                '#f39c12',
+                                '#e74c3c'
+                            ],
+                            borderWidth: 2,
+                            borderRadius: 8,
+                            borderSkipped: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0,0,0,0.8)',
+                                titleColor: 'white',
+                                bodyColor: 'white'
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: {
+                                    display: false
+                                }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: 'rgba(0,0,0,0.1)'
+                                },
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // Gráfica de medidas más utilizadas
+            const ctx3 = document.getElementById('statusChart');
+            if (ctx3) {
+                charts.measures = new Chart(ctx3.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            data: [],
+                            backgroundColor: [
+                                '#2c5aa0', '#27ae60', '#f39c12', '#e74c3c', '#9b59b6',
+                                '#1abc9c', '#34495e', '#e67e22', '#95a5a6', '#16a085'
+                            ],
+                            borderColor: '#fff',
+                            borderWidth: 3,
+                            hoverBorderWidth: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 15,
+                                    generateLabels: function(chart) {
+                                        const data = chart.data;
+                                        if (data.labels.length && data.datasets.length) {
+                                            return data.labels.map((label, i) => {
+                                                const value = data.datasets[0].data[i];
+                                                const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                                const percentage = ((value / total) * 100).toFixed(1);
+                                                return {
+                                                    text: `${label} (${percentage}%)`,
+                                                    fillStyle: data.datasets[0].backgroundColor[i],
+                                                    hidden: isNaN(value),
+                                                    index: i
+                                                };
+                                            });
+                                        }
+                                        return [];
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0,0,0,0.8)',
+                                titleColor: 'white',
+                                bodyColor: 'white',
+                                callbacks: {
+                                    label: function(context) {
+                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                        const percentage = ((context.parsed / total) * 100).toFixed(1);
+                                        return `${context.label}: ${context.parsed} pedidos (${percentage}%)`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: '50%'
+                    }
+                });
+            }
+            
+            updateCharts();
+        }
+        
+        function updateCharts() {
+            if (!orders.length) {
+                // Si no hay pedidos, mostrar gráficas vacías pero estructuradas
+                const today = new Date();
+                const last7Days = [];
+                for (let i = 6; i >= 0; i--) {
+                    const date = new Date(today);
+                    date.setDate(date.getDate() - i);
+                    last7Days.push(date.toLocaleDateString());
+                }
+                
+                if (charts.orders) {
+                    charts.orders.data.labels = last7Days;
+                    charts.orders.data.datasets[0].data = new Array(7).fill(0);
+                    charts.orders.data.datasets[1].data = new Array(7).fill(0);
+                    charts.orders.update();
+                }
+                
+                if (charts.machines) {
+                    charts.machines.data.datasets[0].data = [0, 0, 0, 0, 0];
+                    charts.machines.update();
+                }
+                
+                if (charts.measures) {
+                    charts.measures.data.labels = ['Sin datos'];
+                    charts.measures.data.datasets[0].data = [1];
+                    charts.measures.update();
+                }
+                return;
+            }
+
+            // Actualizar gráfica de pedidos solicitados vs cumplidos por día
+            const dailyRequested = {};
+            const dailyCompleted = {};
+            
+            orders.forEach(order => {
+                const date = new Date(order.timestamp).toLocaleDateString();
+                dailyRequested[date] = (dailyRequested[date] || 0) + 1;
+                
+                if (order.confirmed) {
+                    const completedDate = new Date(order.confirmedAt || order.timestamp).toLocaleDateString();
+                    dailyCompleted[completedDate] = (dailyCompleted[completedDate] || 0) + 1;
+                }
+            });
+            
+            // Obtener los últimos 7 días
+            const today = new Date();
+            const last7Days = [];
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                last7Days.push(date.toLocaleDateString());
+            }
+            
+            const requestedData = last7Days.map(date => dailyRequested[date] || 0);
+            const completedData = last7Days.map(date => dailyCompleted[date] || 0);
+            
+            if (charts.orders) {
+                charts.orders.data.labels = last7Days;
+                charts.orders.data.datasets[0].data = requestedData;
+                charts.orders.data.datasets[1].data = completedData;
+                charts.orders.update();
+            }
+            
+            // Actualizar gráfica por máquina
+            const machineData = [0, 0, 0, 0, 0];
+            const machines = ['Impresora 15', 'Impresora 16', 'Impresora 17', 'Laminadora 24', 'Laminadora 25'];
+            
+            orders.forEach(order => {
+                const index = machines.indexOf(order.machine);
+                if (index !== -1) machineData[index]++;
+            });
+            
+            if (charts.machines) {
+                charts.machines.data.datasets[0].data = machineData;
+                charts.machines.update();
+            }
+            
+            // Actualizar gráfica de medidas más utilizadas
+            const measureCount = {};
+            orders.forEach(order => {
+                order.materials.forEach(material => {
+                    const key = `${material.type}: ${material.measure}`;
+                    measureCount[key] = (measureCount[key] || 0) + (material.rolls || 1);
+                });
+            });
+            
+            // Obtener las 8 medidas más utilizadas
+            const sortedMeasures = Object.entries(measureCount)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8);
+            
+            if (charts.measures) {
+                if (sortedMeasures.length > 0) {
+                    charts.measures.data.labels = sortedMeasures.map(([measure, count]) => measure);
+                    charts.measures.data.datasets[0].data = sortedMeasures.map(([measure, count]) => count);
+                } else {
+                    charts.measures.data.labels = ['Sin datos'];
+                    charts.measures.data.datasets[0].data = [1];
+                }
+                
+                charts.measures.update();
+            }
+        }
+        
+        // Exportar a Excel
+        function exportToExcel() {
+            const exportData = orders.map(order => {
+                // Formatear materiales detalladamente
+                const materialesDetalle = order.materials.map(material => {
+                    let detalle = `${material.type}: ${material.measure}`;
+                    
+                    if (material.description) {
+                        detalle += ` - ${material.description}`;
+                        if (material.meters && material.meters > 0) {
+                            detalle += ` (${material.meters}m c/u, Total: ${material.totalMeters}m)`;
+                        }
+                    } else {
+                        // Formato anterior para compatibilidad
+                        if (material.quantity || material.rolls) {
+                            const qty = material.quantity || material.rolls;
+                            const unit = material.quantityType || (material.rolls ? 'rollos' : 'unidades');
+                            detalle += ` - ${qty} ${unit}`;
+                            if (material.meters && material.meters > 0) {
+                                detalle += ` (${material.meters}m c/u, Total: ${material.totalMeters}m)`;
+                            }
+                        }
+                    }
+                    
+                    return detalle;
+                }).join(' | ');
+
+                return {
+                    'ID Pedido': order.id,
+                    'Máquina': order.machine,
+                    'Operador Solicitante': order.operator,
+                    'Fecha/Hora Solicitud': new Date(order.timestamp).toLocaleString('es-ES', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+'Fecha Entrega Deseada': order.deliveryDate ? new Date(order.deliveryDate).toLocaleDateString('es-ES') : 'Hoy',
+'Hora Entrega Deseada': order.deliveryTime || 'No especificada',
+                        hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    }),
+                    'Materiales Detallados': materialesDetalle,
+                    'Total Metros (Laminación)': order.totalMeters || 0,
+                    'Observaciones Solicitud': order.observations || '',
+                    'Estado': getStatusText(order.status),
+                    'Operador Preparación': order.assignedTo || '',
+                    'Fecha/Hora Respuesta': order.responseTime ? new Date(order.responseTime).toLocaleString('es-ES', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    }) : '',
+                    'Respuesta Área Recuperación': order.response || '',
+                    'Operador que Envía': order.sentBy || '',
+                    'Fecha/Hora Envío': order.sentAt ? new Date(order.sentAt).toLocaleString('es-ES', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    }) : '',
+                    'Operador que Recibe': order.confirmedBy || '',
+                    'Fecha/Hora Recepción': order.confirmedAt ? new Date(order.confirmedAt).toLocaleString('es-ES', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    }) : '',
+                    'Comentarios Recepción': order.confirmationComments || '',
+                    'Entrega Confirmada': order.confirmed ? 'SÍ' : 'NO',
+                    'Tiempo Total Proceso (minutos)': order.confirmed && order.timestamp ? 
+                        Math.round((new Date(order.confirmedAt) - new Date(order.timestamp)) / (1000 * 60)) : ''
+                };
+            });
+            
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Pedidos Detallados");
+            
+            // Ajustar ancho de columnas para mejor legibilidad
+            const colWidths = [
+                {wch: 10}, {wch: 15}, {wch: 20}, {wch: 20}, {wch: 15}, {wch: 15}, {wch: 50}, 
+               {wch: 10}, {wch: 15}, {wch: 20}, {wch: 20}, {wch: 15}, {wch: 15}, {wch: 50},
+               {wch: 10}, {wch: 15}, {wch: 20}, {wch: 20}, {wch: 15}, {wch: 15}, {wch: 50},
+               {wch: 10}, {wch: 15}, {wch: 20}, {wch: 20}, {wch: 15}, {wch: 15}, {wch: 50},
+            ];
+            ws['!cols'] = colWidths;
+            
+            // Crear nombre de archivo con fecha y hora
+            const now = new Date();
+            const fileName = `Pedidos_TetraPak_${now.toLocaleDateString('es-ES').replace(/\//g, '-')}_${now.toLocaleTimeString('es-ES').replace(/:/g, '-')}.xlsx`;
+            
+            XLSX.writeFile(wb, fileName);
+            showNotification('📊 Archivo Excel exportado con datos detallados', 'success');
+        }
+        
+        // Event listeners
+        window.onclick = function(event) {
+            const orderModal = document.getElementById('orderModal');
+            const confirmationModal = document.getElementById('confirmationModal');
+            
+            if (event.target === orderModal) {
+                closeModal();
+            }
+        };
+        
+        // Initialize app when DOM is loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            // Si Firebase ya está cargado, inicializar inmediatamente
+            if (window.firebase) {
+                firebaseInitialized = true;
+                initializeApp();
+            }
+            // Si no, esperar al evento firebaseLoaded
+        });
+        
+        // Cleanup listeners on page unload
+        window.addEventListener('beforeunload', function() {
+            if (ordersListener) firebase.off(firebase.ref(firebase.database, 'orders'), ordersListener);
+            if (configListener) firebase.off(firebase.ref(firebase.database, 'config'), configListener);
+            if (operatorsListener) firebase.off(firebase.ref(firebase.database, 'operatorsByMachine'), operatorsListener);
+            if (measuresListener) firebase.off(firebase.ref(firebase.database, 'measures'), measuresListener);
+        });
+    </script>
+</body>
+</html>
